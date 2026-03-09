@@ -1,0 +1,37 @@
+// Firestore rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow users to read/write their own user document
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Allow users to manage their own devices
+      match /devices/{deviceId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+        
+        // Additional validation for device data
+        allow create: if request.auth != null 
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasAll(['deviceName', 'deviceModel', 'createdAt'])
+          && request.resource.data.deviceName is string
+          && request.resource.data.deviceName.size() >= 1
+          && request.resource.data.deviceName.size() <= 100;
+          
+        allow update: if request.auth != null 
+          && request.auth.uid == userId
+          && request.resource.data.diff(request.resource.data).affectedKeys().hasOnly([
+            'lastLocation', 'lastSeen', 'isOnline', 'status', 'ring', 'lock', 
+            'batteryLevel', 'networkStatus', 'backgroundService', 'appState',
+            'lastBackgroundCheck', 'backgroundUpdates', 'serviceStatus', 'lastTest',
+            'profilePicture' // Added profilePicture field
+          ]);
+      }
+    }
+    
+    // In production, remove this catch-all rule
+    match /{document=**} {
+      allow read, write: if false; // Disabled for security
+    }
+  }
+}

@@ -1,0 +1,26 @@
+// Storage rules
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Profile pictures rules
+    match /profile-pictures/{userId}/{fileName} {
+      // Allow public read of profile pictures
+      allow read: if true;
+      
+      // Allow users to upload their own profile pictures
+      allow create, update: if request.auth != null 
+        && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024 // 5MB max file size
+        && request.resource.contentType.matches('image/.*'); // Must be an image
+      
+      // Allow users to delete their own profile pictures
+      allow delete: if request.auth != null 
+        && request.auth.uid == userId;
+    }
+    
+    // Default deny all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
